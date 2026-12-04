@@ -5,8 +5,8 @@ cd "$(dirname "$0")"
 sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 : "${sdk:?Set ANDROID_SDK_ROOT to your Android SDK directory}"
 : "${JAVA_HOME:?Set JAVA_HOME to your JDK directory}"
-tools="$sdk/build-tools/35.0.0"
-platform="$sdk/platforms/android-35/android.jar"
+tools="$sdk/build-tools/36.0.0"
+platform="$sdk/platforms/android-36/android.jar"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 

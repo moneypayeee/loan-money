@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Mail, Phone, ShieldCheck } from "lucide-react";
 import { Logo } from "./ui";
+import { PlayStoreBadge } from "./play-store-badge";
 import { useSettings } from "@/lib/settings-context";
 import { FEE } from "@/lib/types";
 
@@ -28,18 +29,21 @@ export function Footer() {
           <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-muted">
             MoneyPayee is a loan application broker platform. We verify your application; our banking &amp; lending partners manage every loan and credit decision.
           </p>
-          <Link
-            href="/apply"
-            onNavigate={(event) => {
-              if (pathname === "/apply") {
-                event.preventDefault();
-                window.scrollTo({ top: 0 });
-              }
-            }}
-            className="btn btn-gold btn-sm mt-4"
-          >
-            Start your application <ArrowUpRight size={14} />
-          </Link>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Link
+              href="/apply"
+              onNavigate={(event) => {
+                if (pathname === "/apply") {
+                  event.preventDefault();
+                  window.scrollTo({ top: 0 });
+                }
+              }}
+              className="btn btn-gold btn-sm"
+            >
+              Start your application <ArrowUpRight size={14} />
+            </Link>
+            <PlayStoreBadge />
+          </div>
         </div>
 
         <FooterCol
