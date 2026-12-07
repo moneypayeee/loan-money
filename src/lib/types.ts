@@ -229,3 +229,29 @@ export type ActivityEntry = {
 
 /** Admin team member (admin_list_admins RPC). */
 export type AdminMember = { user_id: string; email: string; created_at: string; last_sign_in_at: string | null; is_me: boolean };
+
+export type VisitorDeviceType = "mobile" | "tablet" | "desktop";
+
+export type SiteVisitor = {
+  id: string;
+  visitor_id: string;
+  session_id: string;
+  path: string;
+  referrer: string;
+  ref_code: string | null;
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  device_type: VisitorDeviceType;
+  browser: string;
+  os: string;
+  screen_size: string;
+  country: string;
+  region: string;
+  city: string;
+  is_returning: boolean;
+  created_at: string;
+};
+
+export const SITE_VISITOR_COLUMNS =
+  "id,visitor_id,session_id,path,referrer,ref_code,utm_source,utm_medium,utm_campaign,device_type,browser,os,screen_size,country,region,city,is_returning,created_at";

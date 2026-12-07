@@ -1,5 +1,5 @@
 // Sample data for the admin console's demo mode (only used when Supabase is NOT configured).
-import type { ActivityEntry, AdminLoanPayment, AdminMember, Application, BorrowerAccess, DashboardStats, Kyc, Loan } from "@/lib/types";
+import type { ActivityEntry, AdminLoanPayment, AdminMember, Application, BorrowerAccess, DashboardStats, Kyc, Loan, SiteVisitor } from "@/lib/types";
 import { addMonths, schedule } from "@/lib/loan-math";
 
 const H = 3600e3;
@@ -182,4 +182,20 @@ export function demoAdmins(): AdminMember[] {
     { user_id: "demo-admin", email: "demo@moneypay.local", created_at: new Date(Date.now() - 864e5 * 200).toISOString(), last_sign_in_at: new Date().toISOString(), is_me: true },
     { user_id: "demo-admin-2", email: "reviewer@moneypay.local", created_at: new Date(Date.now() - 864e5 * 40).toISOString(), last_sign_in_at: new Date(Date.now() - 864e5 * 2).toISOString(), is_me: false },
   ];
+}
+
+export function demoVisitors(): SiteVisitor[] {
+  const at = (hoursAgo: number) => new Date(Date.now() - hoursAgo * H).toISOString();
+  const sample: Omit<SiteVisitor, "id" | "created_at">[] = [
+    { visitor_id: "v_demo0001", session_id: "s_01", path: "/", referrer: "https://www.google.com/", ref_code: null, utm_source: null, utm_medium: null, utm_campaign: null, device_type: "mobile", browser: "Chrome", os: "Android", screen_size: "390x844", country: "IN", region: "Tamil Nadu", city: "Chennai", is_returning: false },
+    { visitor_id: "v_demo0001", session_id: "s_01", path: "/apply", referrer: "", ref_code: null, utm_source: null, utm_medium: null, utm_campaign: null, device_type: "mobile", browser: "Chrome", os: "Android", screen_size: "390x844", country: "IN", region: "Tamil Nadu", city: "Chennai", is_returning: false },
+    { visitor_id: "v_demo0002", session_id: "s_02", path: "/apply", referrer: "", ref_code: "MP7K2Q9X", utm_source: null, utm_medium: null, utm_campaign: null, device_type: "mobile", browser: "Safari", os: "iOS", screen_size: "393x852", country: "IN", region: "Karnataka", city: "Bengaluru", is_returning: true },
+    { visitor_id: "v_demo0003", session_id: "s_03", path: "/", referrer: "https://www.instagram.com/", ref_code: null, utm_source: "instagram", utm_medium: "social", utm_campaign: "instant_loan", device_type: "mobile", browser: "Chrome", os: "Android", screen_size: "412x915", country: "IN", region: "Maharashtra", city: "Mumbai", is_returning: false },
+    { visitor_id: "v_demo0004", session_id: "s_04", path: "/how-it-works", referrer: "", ref_code: null, utm_source: null, utm_medium: null, utm_campaign: null, device_type: "desktop", browser: "Chrome", os: "Windows", screen_size: "1440x900", country: "IN", region: "Telangana", city: "Hyderabad", is_returning: true },
+    { visitor_id: "v_demo0005", session_id: "s_05", path: "/", referrer: "https://www.google.com/", ref_code: null, utm_source: null, utm_medium: null, utm_campaign: null, device_type: "mobile", browser: "Samsung Internet", os: "Android", screen_size: "384x854", country: "IN", region: "Tamil Nadu", city: "Coimbatore", is_returning: false },
+    { visitor_id: "v_demo0006", session_id: "s_06", path: "/questions", referrer: "", ref_code: null, utm_source: null, utm_medium: null, utm_campaign: null, device_type: "desktop", browser: "Edge", os: "Windows", screen_size: "1920x1080", country: "IN", region: "Delhi", city: "New Delhi", is_returning: false },
+    { visitor_id: "v_demo0007", session_id: "s_07", path: "/apply", referrer: "", ref_code: "MP7K2Q9X", utm_source: null, utm_medium: null, utm_campaign: null, device_type: "tablet", browser: "Safari", os: "iOS", screen_size: "820x1180", country: "IN", region: "Kerala", city: "Kochi", is_returning: true },
+  ];
+  const hours = [0.4, 0.5, 2, 5, 11, 26, 52, 95];
+  return sample.map((s, i) => ({ ...s, id: `demo-visit-${i + 1}`, created_at: at(hours[i] ?? i * 8) }));
 }

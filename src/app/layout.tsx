@@ -3,6 +3,7 @@ import { Instrument_Serif, Plus_Jakarta_Sans, Sora } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
+import { VisitorTracker } from "@/components/visitor-tracker";
 import { SettingsProvider } from "@/lib/settings-context";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="flex min-h-screen flex-col">
         <div className="ambient" aria-hidden />
         <SettingsProvider>
+          <VisitorTracker />
           <Navbar />
           <div className="flex-1">{children}</div>
           <Footer />

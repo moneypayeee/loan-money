@@ -7,6 +7,7 @@ import { ADMIN_SECTIONS, adminSectionHref, type AdminSection } from "@/lib/admin
 import {
   BarChart3,
   ExternalLink,
+  Eye,
   FileStack,
   FlaskConical,
   Gift,
@@ -30,9 +31,11 @@ import { DEMO_ADMIN_KEY, signOut, useSession } from "@/lib/use-session";
 import { useSettings } from "@/lib/settings-context";
 import { errorText, todayIST } from "@/lib/format";
 import { accountLabel } from "@/lib/phone-auth";
-import { APPLICATION_COLUMNS, type AdminLoanPayment, type Application, type BorrowerAccess, type DashboardStats, type Loan, type LoanPayment } from "@/lib/types";
+import { toISTDate } from "@/lib/visitors";
+import { APPLICATION_COLUMNS, SITE_VISITOR_COLUMNS, type AdminLoanPayment, type Application, type BorrowerAccess, type DashboardStats, type Loan, type LoanPayment, type SiteVisitor } from "@/lib/types";
 import { Logo, Notice, Spinner } from "../ui";
 import { Overview } from "./overview";
+import { VisitorsPanel } from "./visitors-panel";
 import { ApplicationsPanel } from "./applications-panel";
 import { CustomersPanel } from "./customers-panel";
 import { LoansPanel } from "./loans-panel";
@@ -45,7 +48,7 @@ import { SettingsPanel } from "./settings-panel";
 import { KycPanel } from "./kyc-panel";
 import { buildCustomers, buildLoanRows, type Customer, type LoanRow } from "./portfolio";
 import { ApplicationDrawer } from "./application-drawer";
-import { demoAccess, demoApps, demoLoans, demoPayments, demoStats } from "./demo-data";
+import { demoAccess, demoApps, demoLoans, demoPayments, demoStats, demoVisitors } from "./demo-data";
 
 export type Tab = AdminSection;
 
@@ -76,6 +79,9 @@ export type AdminCtx = {
   recordPayment: (appId: string, p: LoanPayment) => Promise<string | null>;
   /** Demo mode only: keep the console's loan book in step with edits made in the review drawer. */
   syncDemoLoan: (appId: string, loan: Loan | null, payments: LoanPayment[]) => void;
+  /** Website visitors loaded from site_visitors (or demo data). */
+  visitors: SiteVisitor[];
+  visitorsError: string | null;
 };
 
 export function AdminConsole() {
@@ -148,6 +154,8 @@ function Console({ email, demo = false }: { email: string; demo?: boolean }) {
   const [loans, setLoans] = useState<Loan[]>([]);
   const [payments, setPayments] = useState<AdminLoanPayment[]>([]);
   const [access, setAccess] = useState<BorrowerAccess[]>([]);
+  const [visitors, setVisitors] = useState<SiteVisitor[]>([]);
+  const [visitorsError, setVisitorsError] = useState<string | null>(null);
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [kycId, setKycId] = useState<string | null>(null);
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -171,18 +179,21 @@ function Console({ email, demo = false }: { email: string; demo?: boolean }) {
         setAccess(demoAccess());
         return l;
       });
+      setVisitors((prev) => (prev.length ? prev : demoVisitors()));
+      setVisitorsError(null);
       setLoaded(true);
       return;
     }
     if (!supabase) return;
     setRefreshing(true);
     try {
-      const [a, s, l, p, b] = await Promise.all([
+      const [a, s, l, p, b, v] = await Promise.all([
         supabase.from("applications").select(APPLICATION_COLUMNS).order("created_at", { ascending: false }).limit(5000),
         supabase.rpc("admin_dashboard_stats"),
         supabase.from("loans").select("*").limit(5000),
         supabase.from("loan_payments").select("application_id,instalment_no,paid_on,amount,reference").order("paid_on", { ascending: false }).limit(20000),
         supabase.from("borrower_access").select("application_id,issued_at,last_login_at,locked_until").limit(5000),
+        supabase.from("site_visitors").select(SITE_VISITOR_COLUMNS).order("created_at", { ascending: false }).limit(5000),
       ]);
       for (const r of [a, s, l, p, b]) if (r.error) throw r.error;
       setApps((a.data ?? []) as unknown as Application[]);
@@ -190,6 +201,12 @@ function Console({ email, demo = false }: { email: string; demo?: boolean }) {
       setLoans((l.data ?? []) as Loan[]);
       setPayments((p.data ?? []) as AdminLoanPayment[]);
       setAccess((b.data ?? []) as BorrowerAccess[]);
+      if (v.error) {
+        setVisitorsError(errorText(v.error));
+      } else {
+        setVisitorsError(null);
+        setVisitors((v.data ?? []) as unknown as SiteVisitor[]);
+      }
     } catch (err) {
       setMsg({ tone: "bad", text: errorText(err) });
     } finally {
@@ -281,10 +298,13 @@ function Console({ email, demo = false }: { email: string; demo?: boolean }) {
       if (loan) setLoans((prev) => [...prev.filter((x) => x.application_id !== appId), loan]);
       setPayments((prev) => [...prev.filter((x) => x.application_id !== appId), ...list.map((x) => ({ ...x, application_id: appId }))]);
     },
+    visitors,
+    visitorsError,
   };
 
   const pendingCount = apps.filter((a) => a.status === "pending").length;
   const kycCount = apps.filter((a) => a.status === "pending" && a.kyc_status === "pending").length;
+  const todayVisitorsCount = useMemo(() => visitors.filter((v) => toISTDate(v.created_at) === today).length, [visitors, today]);
   const openApp = apps.find((a) => a.id === openId) ?? null;
 
   const go = (t: Tab) => ctx.go(t);
@@ -293,7 +313,7 @@ function Console({ email, demo = false }: { email: string; demo?: boolean }) {
     <div className="relative min-h-screen lg:grid lg:grid-cols-[272px_1fr]">
       {/* Desktop sidebar */}
       <aside className="hidden border-r border-white/[0.06] bg-[#050a07]/85 backdrop-blur-xl lg:sticky lg:top-0 lg:block lg:h-screen">
-        <AdminSidebar tab={tab} go={go} email={email} demo={demo} pendingCount={pendingCount} kycCount={kycCount} />
+        <AdminSidebar tab={tab} go={go} email={email} demo={demo} pendingCount={pendingCount} kycCount={kycCount} todayVisitorsCount={todayVisitorsCount} />
       </aside>
 
       {/* Mobile sidebar drawer */}
@@ -313,7 +333,7 @@ function Console({ email, demo = false }: { email: string; demo?: boolean }) {
             navOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
-          <AdminSidebar tab={tab} go={go} email={email} demo={demo} pendingCount={pendingCount} kycCount={kycCount} onClose={() => setNavOpen(false)} />
+          <AdminSidebar tab={tab} go={go} email={email} demo={demo} pendingCount={pendingCount} kycCount={kycCount} todayVisitorsCount={todayVisitorsCount} onClose={() => setNavOpen(false)} />
         </aside>
       </div>
 
@@ -363,6 +383,8 @@ function Console({ email, demo = false }: { email: string; demo?: boolean }) {
             <Spinner />
           ) : tab === "overview" ? (
             <Overview ctx={ctx} />
+          ) : tab === "visitors" ? (
+            <VisitorsPanel ctx={ctx} />
           ) : tab === "customers" ? (
             <CustomersPanel ctx={ctx} selected={customerId} select={setCustomerId} />
           ) : tab === "kyc" ? (
@@ -405,6 +427,7 @@ function Console({ email, demo = false }: { email: string; demo?: boolean }) {
 
 const TITLES: Record<Tab, [string, string]> = {
   overview: ["Overview", "Your review queue at a glance"],
+  visitors: ["Visitors", "Live website traffic, page views, devices and sources"],
   customers: ["Customers", "Everyone who has applied, with their applications and loans"],
   applications: ["Applications", "Check payments and decide"],
   kyc: ["KYC verification", "Check identity and address documents before the decision"],
@@ -424,6 +447,7 @@ function AdminSidebar({
   demo,
   pendingCount,
   kycCount,
+  todayVisitorsCount,
   onClose,
 }: {
   tab: Tab;
@@ -432,6 +456,7 @@ function AdminSidebar({
   demo: boolean;
   pendingCount: number;
   kycCount: number;
+  todayVisitorsCount: number;
   onClose?: () => void;
 }) {
   const { site, payment, disclosed } = useSettings();
@@ -500,6 +525,7 @@ function AdminSidebar({
         <p className="px-2.5 pb-2 text-[0.62rem] font-bold uppercase tracking-[0.2em] text-faint">Workspace</p>
         <nav className="space-y-1" aria-label="Workspace">
           <Item t="overview" label="Overview" icon={LayoutDashboard} />
+          <Item t="visitors" label="Visitors" icon={Eye} badge={todayVisitorsCount} />
           <Item t="customers" label="Customers" icon={Users} />
           <Item t="kyc" label="KYC verification" icon={ScanFace} badge={kycCount} gold />
           <Item t="applications" label="Applications" icon={FileStack} badge={pendingCount} />

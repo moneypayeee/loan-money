@@ -1,8 +1,10 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Clock3, FileSearch, ReceiptIndianRupee, ThumbsUp, XCircle } from "lucide-react";
+import { useMemo } from "react";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, Clock3, Eye, FileSearch, ReceiptIndianRupee, ThumbsUp, XCircle } from "lucide-react";
 import { formatPhone } from "@/lib/phone-auth";
-import { addDays, rupees, rupeesShort, timeAgo } from "@/lib/format";
+import { rupees, rupeesShort, timeAgo } from "@/lib/format";
+import { buildVisitorSummary } from "@/lib/visitors";
 import type { AdminCtx } from "./admin-console";
 import { plural, Stat } from "./kit";
 
@@ -25,6 +27,8 @@ export function Overview({ ctx }: { ctx: AdminCtx }) {
           onClick={() => ctx.go("fees")}
         />
       </section>
+
+      <VisitorsCard ctx={ctx} />
 
       <LoanBook ctx={ctx} />
 
@@ -208,6 +212,75 @@ function KycPending({ ctx }: { ctx: AdminCtx }) {
 
 
 /** Bank loans at a glance (EMIs and collections are handled by the partner bank). */
+function VisitorsCard({ ctx }: { ctx: AdminCtx }) {
+  const summary = useMemo(() => buildVisitorSummary(ctx.visitors, ctx.today), [ctx.visitors, ctx.today]);
+
+  return (
+    <section
+      role="button"
+      tabIndex={0}
+      onClick={() => ctx.go("visitors")}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          ctx.go("visitors");
+        }
+      }}
+      className="card group relative cursor-pointer overflow-hidden p-5 transition duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)] sm:p-6"
+    >
+      <div className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full bg-gold/10 blur-3xl transition group-hover:bg-gold/15" aria-hidden />
+      <div className="relative flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid size-9 place-items-center rounded-xl border border-gold/25 bg-gradient-to-br from-gold/20 to-gold/[0.03] text-gold">
+            <Eye size={17} />
+          </span>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="display text-lg leading-tight">Website visitors</h2>
+              {!ctx.visitorsError && (
+                <span className="chip border-ok/30 bg-ok-soft text-[0.65rem] font-semibold text-ok">
+                  {summary.todayViews.toLocaleString("en-IN")} today
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-muted">
+              {ctx.visitorsError
+                ? "Run the site_visitors SQL migration in Supabase to start recording traffic"
+                : "Live traffic across your public pages"}
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1 text-sm font-semibold text-gold group-hover:underline">
+          View visitors <ArrowUpRight size={15} />
+        </span>
+      </div>
+
+      <div className="relative mt-4 grid grid-cols-2 gap-3 border-t hairline pt-4 sm:grid-cols-4 sm:gap-4">
+        <div>
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">Total views</p>
+          <p className="display mt-1.5 text-2xl leading-none text-gold">{summary.totalViews.toLocaleString("en-IN")}</p>
+          <p className="mt-1 text-xs text-muted">{plural(summary.sessions, "session")}</p>
+        </div>
+        <div>
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">Unique visitors</p>
+          <p className="display mt-1.5 text-2xl leading-none text-ok">{summary.uniqueVisitors.toLocaleString("en-IN")}</p>
+          <p className="mt-1 text-xs text-muted">{summary.returningVisitors.toLocaleString("en-IN")} returning</p>
+        </div>
+        <div>
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">Today</p>
+          <p className="display mt-1.5 text-2xl leading-none text-ink">{summary.todayViews.toLocaleString("en-IN")}</p>
+          <p className="mt-1 text-xs text-muted">{plural(summary.todayUnique, "unique visitor")}</p>
+        </div>
+        <div>
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">Last 7 days</p>
+          <p className="display mt-1.5 text-2xl leading-none text-ink">{summary.last7DaysViews.toLocaleString("en-IN")}</p>
+          <p className="mt-1 text-xs text-muted">{summary.mobileShare}% mobile</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function LoanBook({ ctx }: { ctx: AdminCtx }) {
   const open = ctx.loanRows.filter((l) => l.loan.status !== "closed");
   const sanctioned = ctx.loanRows.reduce((s, l) => s + (l.loan.sanctioned_amount ?? 0), 0);

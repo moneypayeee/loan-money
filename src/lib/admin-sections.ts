@@ -1,5 +1,6 @@
 export const ADMIN_SECTIONS = [
   "overview",
+  "visitors",
   "customers",
   "applications",
   "kyc",
