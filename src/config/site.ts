@@ -9,8 +9,7 @@
  * Applications stay closed until lender_name and lender_reg_no are filled in, and
  * the fee can't be collected until payee_name, upi_id and the QR image are set.
  *
- * ⚠ PLACEHOLDER VALUES: everything below is sample data for testing. Replace ALL of it
- *   (and public/payment-qr.svg) with your real details before going live.
+ * Payment details below are used throughout the application and database sync.
  */
 import type { PaymentSettings, SiteSettings } from "../lib/types";
 
@@ -37,11 +36,11 @@ export const SITE: SiteSettings = {
 
 export const PAYMENT: PaymentSettings = {
   payee_name: "MoneyPayee",
-  upi_id: "",
+  upi_id: "moneypayeee@okicici",
   fee: 299,
   emi_annual_rate: 18,
   // QR image file inside public/.
-  qr_path: "payment-qr.svg",
+  qr_path: "payment-qr.jpg",
 };
 
 /**
