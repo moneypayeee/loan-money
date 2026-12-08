@@ -293,7 +293,7 @@ export function Landing() {
           {[
             ["Fill in your details", "Personal details, address and loan amount. Takes 30 seconds."],
             ["Upload your documents", "ID, Aadhaar, PAN and address proof matched to your category."],
-            [`Pay ₹${fee} by UPI`, "Pay via Razorpay or UPI QR, then add your UTR and screenshot."],
+            [`Pay ₹${fee} by UPI`, "Scan the UPI QR code, then add your UTR and screenshot."],
             ["Instant loan in 48 hours", "Our team verifies your documents and passes your file to the bank/lender."],
           ].map(([t, d], i) => (
             <li key={t} className="relative flex gap-4 pb-7 last:pb-0 md:block md:pb-0">

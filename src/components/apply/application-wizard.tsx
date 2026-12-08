@@ -11,10 +11,8 @@ import {
   KeyRound,
   BadgeIndianRupee,
   Check,
-  CheckCircle2,
   CircleCheckBig,
   Copy,
-  CreditCard,
   FileCheck2,
   Gift,
   Loader2,
@@ -124,148 +122,6 @@ export function ApplicationWizard({
       clearTimeout(t);
     };
   }, [referralCode, demo]);
-  const [payMethod, setPayMethod] = useState<"razorpay" | "qr">("razorpay");
-  const [razorpayLoading, setRazorpayLoading] = useState(false);
-  const [razorpayError, setRazorpayError] = useState("");
-  const [razorpayPaymentId, setRazorpayPaymentId] = useState<string | null>(null);
-
-  const loadRazorpayScript = () => {
-    return new Promise<boolean>((resolve) => {
-      if (typeof window !== "undefined" && (window as any).Razorpay) return resolve(true);
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
-
-  const handleRazorpayPayment = async () => {
-    setRazorpayLoading(true);
-    setRazorpayError("");
-    try {
-      const loaded = await loadRazorpayScript();
-      if (!loaded) {
-        setRazorpayError("Could not connect to payment gateway. Please scan the QR code instead.");
-        setRazorpayLoading(false);
-        return;
-      }
-
-      const res = await fetch("/api/razorpay/create-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          applicant_name: v.full_name,
-          phone: v.phone,
-        }),
-      });
-
-      const orderData = await res.json();
-      if (!res.ok || !orderData.orderId) {
-        setRazorpayError(orderData.error || "Failed to initialize Razorpay payment. Please use QR code.");
-        setRazorpayLoading(false);
-        return;
-      }
-
-      const options = {
-        key: orderData.keyId,
-        amount: orderData.amount,
-        currency: orderData.currency || "INR",
-        name: "MoneyPayee",
-        description: "Application Verification Fee",
-        image: "/logo-icon.png",
-        order_id: orderData.orderId,
-        prefill: {
-          name: v.full_name,
-          contact: v.phone,
-          email: contactEmail || undefined,
-        },
-        theme: {
-          color: "#16a34a",
-        },
-        handler: async function (response: any) {
-          // Confirm the payment on the server (signature + status + amount) before accepting it.
-          setRazorpayLoading(true);
-          let verify: { verified?: boolean; error?: string } = {};
-          try {
-            const vr = await fetch("/api/razorpay/verify", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                order_id: response.razorpay_order_id,
-                payment_id: response.razorpay_payment_id,
-                signature: response.razorpay_signature,
-              }),
-            });
-            verify = await vr.json().catch(() => ({}));
-          } catch {
-            verify = { error: "Could not confirm your payment. Please check your connection and try again." };
-          }
-          setRazorpayLoading(false);
-          if (!verify.verified) {
-            setRazorpayError(
-              `${verify.error || "Payment could not be verified."} Payment ID: ${response.razorpay_payment_id || "—"}`
-            );
-            return;
-          }
-
-          const payId = response.razorpay_payment_id;
-          setRazorpayPaymentId(payId);
-          set("transaction_id", payId);
-
-          // Generate digital verified receipt screenshot
-          const canvas = document.createElement("canvas");
-          canvas.width = 600;
-          canvas.height = 360;
-          const ctx = canvas.getContext("2d");
-          if (ctx) {
-            ctx.fillStyle = "#050f08";
-            ctx.fillRect(0, 0, 600, 360);
-            ctx.fillStyle = "#16a34a";
-            ctx.fillRect(0, 0, 600, 8);
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 22px sans-serif";
-            ctx.fillText("MoneyPayee Payment Receipt", 40, 50);
-            ctx.font = "14px sans-serif";
-            ctx.fillStyle = "#a1a1aa";
-            ctx.fillText("Razorpay Verified Online Payment", 40, 75);
-            ctx.fillStyle = "#22c55e";
-            ctx.font = "bold 38px sans-serif";
-            ctx.fillText(`₹${Math.round(Number(orderData.amount) / 100) || fee}`, 40, 135);
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "15px sans-serif";
-            ctx.fillText(`Payment ID: ${payId}`, 40, 185);
-            ctx.fillText(`Applicant: ${v.full_name}`, 40, 215);
-            ctx.fillText(`Order ID: ${orderData.orderId}`, 40, 245);
-            ctx.fillText(`Date: ${new Date().toLocaleString("en-IN")}`, 40, 275);
-            ctx.fillStyle = "#16a34a";
-            ctx.font = "bold 15px sans-serif";
-            ctx.fillText("STATUS: VERIFIED / SUCCESS", 40, 315);
-          }
-          canvas.toBlob((blob) => {
-            const file = new File([blob || new Blob()], `razorpay-${payId}.png`, { type: "image/png" });
-            setFile("proof", file, "proof");
-          }, "image/png");
-        },
-        modal: {
-          ondismiss: function () {
-            setRazorpayLoading(false);
-          },
-        },
-      };
-
-      const rzp = new (window as any).Razorpay(options);
-      rzp.on("payment.failed", function (response: any) {
-        setRazorpayError(response.error.description || "Payment failed. Please try again or scan QR.");
-        setRazorpayLoading(false);
-      });
-      rzp.open();
-    } catch (err: any) {
-      setRazorpayError(err?.message || "Payment service temporarily unavailable. Please scan the QR code.");
-    } finally {
-      setRazorpayLoading(false);
-    }
-  };
   const [tenure, setTenure] = useState(12); // only for the EMI estimate; the lender sets the real tenure
   const [files, setFiles] = useState<Files>({
     identity: null,
@@ -792,7 +648,7 @@ export function ApplicationWizard({
 
           {step === 2 && (
             <section className="space-y-5 animate-fade">
-              <Header title={`Pay the ₹${FEE} application fee`} sub="Choose your preferred payment method below." />
+              <Header title={`Pay the ₹${fee} application fee`} sub="Scan the UPI QR code below, then enter your UTR and upload the payment screenshot." />
 
               <Check2 id="payment_consent" checked={v.payment_consent} onChange={(c) => set("payment_consent", c)} error={errors.payment_consent}>
                 <strong className="mb-1 block text-ink">Terms &amp; Conditions (required)</strong>
@@ -808,115 +664,21 @@ export function ApplicationWizard({
                 The lender decides the final loan terms.
               </Check2>
 
-              {/* Payment Method Switcher */}
-              <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-1.5">
-                <button
-                  type="button"
-                  onClick={() => setPayMethod("razorpay")}
-                  className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs sm:text-sm font-bold transition ${
-                    payMethod === "razorpay"
-                      ? "border border-emerald-500/40 bg-emerald-500/20 text-emerald-300 shadow-sm"
-                      : "text-muted hover:text-ink hover:bg-white/[0.04]"
-                  }`}
-                >
-                  <CreditCard size={16} />
-                  <span>Pay with Razorpay</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPayMethod("qr")}
-                  className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs sm:text-sm font-bold transition ${
-                    payMethod === "qr"
-                      ? "border border-gold/40 bg-gold/20 text-gold-ink shadow-sm"
-                      : "text-muted hover:text-ink hover:bg-white/[0.04]"
-                  }`}
-                >
-                  <QrCode size={16} />
-                  <span>Scan UPI QR Code</span>
-                </button>
-              </div>
-
-              {payMethod === "razorpay" ? (
-                <div className="card-glow rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-[#0c2214] via-[#07150c] to-[#040c06] p-5 sm:p-6 space-y-4">
-                  {razorpayPaymentId ? (
-                    <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/20 p-4 text-emerald-300 space-y-2">
-                      <div className="flex items-center gap-2 font-bold text-base text-ink">
-                        <CheckCircle2 size={20} className="text-emerald-400" />
-                        <span>Payment Verified via Razorpay!</span>
-                      </div>
-                      <p className="text-xs text-ink-2">
-                        Payment ID: <strong className="font-mono text-gold">{razorpayPaymentId}</strong>
-                      </p>
-                      <p className="text-xs text-muted">
-                        Amount Paid: ₹{fee} · Receipt generated and attached automatically. You can proceed directly.
-                      </p>
-                    </div>
+              <div className="card-glow grid items-stretch gap-6 rounded-2xl border hairline bg-gradient-to-br from-white/[0.05] to-transparent p-5 sm:grid-cols-[210px_1fr] sm:p-6">
+                <div className="mx-auto w-full max-w-[210px] self-center overflow-hidden rounded-2xl bg-white shadow-[0_20px_40px_-15px_rgb(0_0_0/0.8)] sm:mx-0">
+                  {qrUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={qrUrl} alt={`UPI QR code for ${payment?.payee_name}`} className="block h-auto w-full" />
                   ) : (
-                    <>
-                      <div className="space-y-1">
-                        <span className="chip border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-xs font-semibold">
-                          Automated Online Verification
-                        </span>
-                        <h3 className="text-lg font-bold text-ink">Instant Checkout (UPI, Cards, Netbanking)</h3>
-                        <p className="text-xs text-muted leading-relaxed">
-                          Pay ₹{fee} securely using Google Pay, PhonePe, Paytm, BHIM UPI, Netbanking, or Cards. Your payment will be verified instantly without needing manual screenshot upload.
-                        </p>
-                      </div>
-
-                      {razorpayError && (
-                        <p className="rounded-lg border border-bad/30 bg-bad/10 p-3 text-xs text-bad">
-                          {razorpayError}
-                        </p>
-                      )}
-
-                      <div className="pt-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleRazorpayPayment()}
-                          disabled={razorpayLoading}
-                          className="btn btn-primary btn-lg w-full justify-center font-bold text-sm shadow-lg shadow-emerald-950/50"
-                        >
-                          {razorpayLoading ? (
-                            <>
-                              <Loader2 size={16} className="animate-spin" /> Connecting to Razorpay…
-                            </>
-                          ) : (
-                            <>
-                              <CreditCard size={17} /> Pay ₹{fee} with Razorpay
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </>
+                    <div className="grid aspect-square place-items-center p-4 text-center text-xs text-muted">QR not published yet</div>
                   )}
-
-                  <div className="pt-2">
-                    <Field label="Your UPI ID" k="refund_upi_id" err={errors.refund_upi_id} hint="Your personal UPI ID (e.g. yourname@okaxis).">
-                      <input
-                        {...f("refund_upi_id")}
-                        autoCapitalize="none"
-                        maxLength={120}
-                        value={v.refund_upi_id}
-                        onChange={(e) => set("refund_upi_id", e.target.value.trim())}
-                        placeholder="yourname@okaxis"
-                      />
-                    </Field>
-                  </div>
                 </div>
-              ) : (
-                <>
-                  <div className="card-glow grid gap-6 rounded-2xl border hairline bg-gradient-to-br from-white/[0.05] to-transparent p-5 sm:grid-cols-[180px_1fr] sm:p-6">
-                    <div className="mx-auto w-full max-w-[180px] rounded-2xl bg-white p-3 shadow-[0_20px_40px_-15px_rgb(0_0_0/0.8)]">
-                      {qrUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={qrUrl} alt={`UPI QR code for ${payment?.payee_name}`} className="aspect-square w-full rounded-lg object-contain" />
-                      ) : (
-                        <div className="grid aspect-square place-items-center text-center text-xs text-muted">QR not published yet</div>
-                      )}
-                    </div>
-                    <div className="flex flex-col justify-center">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-muted">Pay to</p>
-                      <p className="mt-1 text-lg font-bold">{payment?.payee_name || "—"}</p>
+
+                <div className="flex flex-col justify-between gap-4">
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b hairline pb-4">
+                    <div>
+                      <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">Pay to</p>
+                      <p className="mt-1 text-lg font-bold text-ink">{payment?.payee_name || "—"}</p>
                       {payment?.upi_id && (
                         <button
                           type="button"
@@ -925,43 +687,73 @@ export function ApplicationWizard({
                             setCopied(true);
                             setTimeout(() => setCopied(false), 1800);
                           }}
-                          className="mt-2 inline-flex w-fit items-center gap-2 rounded-lg border hairline bg-white/[0.04] px-3 py-1.5 font-mono text-sm"
+                          className="mt-2 inline-flex w-fit items-center gap-2 rounded-lg border hairline bg-white/[0.04] px-3 py-1.5 font-mono text-xs sm:text-sm hover:border-gold/40"
                         >
                           {payment.upi_id} {copied ? <Check size={14} className="text-ok" /> : <Copy size={14} className="text-muted" />}
                         </button>
                       )}
-                      <p className="display mt-4 text-4xl text-champagne">₹{fee}</p>
-                      <p className="text-xs text-muted">Scan the QR with GPay, PhonePe, or Paytm.</p>
+                    </div>
+                    <div className="sm:text-right">
+                      <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">Amount due</p>
+                      <p className="display mt-1 text-4xl leading-none text-champagne">₹{fee}</p>
+                      <p className="mt-1 text-[0.7rem] text-muted">One-time verification fee</p>
                     </div>
                   </div>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="UPI transaction ID (UTR)" k="transaction_id" err={errors.transaction_id} hint="12-digit number in your UPI app's payment details.">
-                      <input
-                        {...f("transaction_id")}
-                        className="font-mono"
-                        maxLength={40}
-                        value={v.transaction_id}
-                        onChange={(e) => set("transaction_id", e.target.value.replace(/[^A-Za-z0-9_]/g, ""))}
-                        placeholder="e.g. 428192018291"
-                      />
-                    </Field>
-                    <Field label="Your UPI ID" k="refund_upi_id" err={errors.refund_upi_id} hint="Your personal UPI ID (e.g. yourname@okaxis).">
-                      <input {...f("refund_upi_id")} autoCapitalize="none" maxLength={120} value={v.refund_upi_id} onChange={(e) => set("refund_upi_id", e.target.value.trim())} placeholder="yourname@okaxis" />
-                    </Field>
+                  <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5 sm:p-4">
+                    <p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-gold">How to pay</p>
+                    <ol className="mt-2.5 space-y-2 text-xs leading-relaxed text-ink-2">
+                      <li className="flex items-start gap-2.5">
+                        <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-gold/15 text-[0.65rem] font-bold text-gold">1</span>
+                        <span>Scan the QR code with any UPI app or copy the UPI ID above.</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-gold/15 text-[0.65rem] font-bold text-gold">2</span>
+                        <span>Pay exactly <strong className="text-ink">₹{fee}</strong> and save the payment confirmation screenshot.</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-gold/15 text-[0.65rem] font-bold text-gold">3</span>
+                        <span>Enter the 12-digit UTR number and upload your screenshot below.</span>
+                      </li>
+                    </ol>
                   </div>
-                  <FileDrop
-                    id="proof"
-                    label="Payment screenshot"
-                    hint="The confirmation screen showing amount, payee and UTR · PNG/JPG/WebP"
-                    types={IMAGE_TYPES}
-                    required
-                    file={files.proof}
-                    onChange={(x) => setFile("proof", x, "proof")}
-                    error={errors.proof}
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-[0.7rem] text-muted">
+                    <span className="mr-1 font-medium text-ink-2">Supported apps:</span>
+                    {["GPay", "PhonePe", "Paytm", "BHIM UPI"].map((app) => (
+                      <span key={app} className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 font-medium text-ink-2">
+                        {app}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="UPI transaction ID (UTR)" k="transaction_id" err={errors.transaction_id} hint="12-digit number in your UPI app's payment details.">
+                  <input
+                    {...f("transaction_id")}
+                    className="font-mono"
+                    maxLength={40}
+                    value={v.transaction_id}
+                    onChange={(e) => set("transaction_id", e.target.value.replace(/[^A-Za-z0-9_]/g, ""))}
+                    placeholder="e.g. 428192018291"
                   />
-                </>
-              )}
+                </Field>
+                <Field label="Your UPI ID" k="refund_upi_id" err={errors.refund_upi_id} hint="Your personal UPI ID (e.g. yourname@okaxis).">
+                  <input {...f("refund_upi_id")} autoCapitalize="none" maxLength={120} value={v.refund_upi_id} onChange={(e) => set("refund_upi_id", e.target.value.trim())} placeholder="yourname@okaxis" />
+                </Field>
+              </div>
+              <FileDrop
+                id="proof"
+                label="Payment screenshot"
+                hint="The confirmation screen showing amount, payee and UTR · PNG/JPG/WebP"
+                types={IMAGE_TYPES}
+                required
+                file={files.proof}
+                onChange={(x) => setFile("proof", x, "proof")}
+                error={errors.proof}
+              />
             </section>
           )}
 

@@ -166,7 +166,7 @@ function FeeCard({ ctx }: { ctx: AdminCtx }) {
         </label>
         {!valid && <p className="text-xs text-bad">Enter a whole number between ₹1 and ₹1,00,000.</p>}
         <ul className="space-y-1 text-xs text-muted">
-          <li>• The website, apply page and Razorpay checkout all use this amount straight away.</li>
+          <li>• The website and apply page both use this amount straight away.</li>
           <li>• Applications already submitted keep the fee they paid.</li>
           <li>• If you take UPI payments by QR, check the amount applicants pay matches.</li>
         </ul>

@@ -49,20 +49,6 @@ export function ApplicationDrawer({ app: a, ctx, onClose }: { app: Application; 
       .then(({ data }) => setEvents((data ?? []) as ApplicationEvent[]));
   }, [a.id, a.status]);
 
-  // Was this UTR a Razorpay payment confirmed by our server? (null = not found / table not set up)
-  const [rzp, setRzp] = useState<{ amount_paise: number; status: string; verified_at: string } | null>(null);
-  useEffect(() => {
-    setRzp(null);
-    if (!supabase || !a.transaction_id) return;
-    void supabase
-      .from("razorpay_payments")
-      .select("amount_paise,status,verified_at")
-      .eq("utr", a.transaction_id)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!error && data) setRzp(data as { amount_paise: number; status: string; verified_at: string });
-      });
-  }, [a.transaction_id]);
 
   async function loadDocs() {
     if (ctx.demo) {
@@ -233,16 +219,7 @@ export function ApplicationDrawer({ app: a, ctx, onClose }: { app: Application; 
               rows={[
                 ["Fee", `₹${a.fee}`],
                 ["UTR", <CopyText key="u" text={a.transaction_id} />],
-                [
-                  "Razorpay",
-                  rzp ? (
-                    <span key="rz" className="inline-flex items-center gap-1 font-semibold text-emerald-400">
-                      <Check className="size-3.5" /> Verified by Razorpay · {rupees(Math.round(rzp.amount_paise / 100))} · {dateTime(rzp.verified_at)}
-                    </span>
-                  ) : (
-                    <span key="rz" className="text-muted">Not a verified Razorpay payment — check the UTR manually</span>
-                  ),
-                ],
+
                 ["Paid to", `${a.payee_name} · ${a.upi_id}`],
                 ["Applicant UPI", a.refund_upi_id ? <CopyText key="r" text={a.refund_upi_id} /> : "—"],
               ]}

@@ -1918,26 +1918,6 @@ revoke all on function public.admin_pay_referrals(uuid[],text,text) from public,
 grant execute on function public.admin_pay_referrals(uuid[],text,text) to authenticated;
 
 -- ---------------------------------------------------------------------
--- Razorpay payments confirmed by the server (/api/razorpay/verify).
--- Written only with the service role key after the signature AND the
--- payment status/amount are checked with Razorpay. Admins use it to tell a
--- genuine online payment apart from a typed-in payment ID.
-create table if not exists public.razorpay_payments (
-  payment_id   text primary key,                -- e.g. pay_ABC123
-  utr          text not null unique,            -- payment_id as stored in applications.transaction_id (PAYABC123)
-  order_id     text not null,
-  amount_paise integer not null check (amount_paise > 0),
-  status       text not null,
-  verified_at  timestamptz not null default now()
-);
-alter table public.razorpay_payments enable row level security;
-revoke all on public.razorpay_payments from anon, authenticated;
-grant select on public.razorpay_payments to authenticated;
-drop policy if exists "Admins read Razorpay payments" on public.razorpay_payments;
-create policy "Admins read Razorpay payments" on public.razorpay_payments
-  for select to authenticated using (public.is_admin());
-
--- ---------------------------------------------------------------------
 -- 20. Website visitors analytics (tracked by /api/visitors/track)
 -- ---------------------------------------------------------------------
 create table if not exists public.site_visitors (
