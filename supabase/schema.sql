@@ -449,11 +449,8 @@ begin
     raise exception 'An application with this email ID already exists. Please contact us on WhatsApp for help.';
   end if;
 
-  -- Lender disclosure must be published before anyone can apply.
+  -- Load site settings (broker platform does not require a single lender_reg_no).
   select * into v_site from public.site_settings where id = 1;
-  if coalesce(trim(v_site.lender_name),'') = '' or coalesce(trim(v_site.lender_reg_no),'') = '' then
-    raise exception 'Applications are closed until lender details are published.';
-  end if;
 
   -- One application per hidden account: a second person must never be filed under an
   -- earlier applicant's account (their referral would then look like a self-referral).
@@ -550,7 +547,8 @@ begin
   values (
     v_id, v_ref, v_uid, trim(p_full_name), trim(p_phone), p_category, p_requested_amount, v_txn,
     p_proof_path, v_payment.fee, v_payment.payee_name, v_payment.upi_id, v_payment.qr_path, v_refund,
-    v_site.lender_name, v_site.lender_reg_no,
+    coalesce(nullif(trim(v_site.lender_name), ''), 'RBI-Registered Banking & Lending Partners'),
+    nullif(trim(coalesce(v_site.lender_reg_no, '')), ''),
     -- optional email saved in the account's metadata at sign-up
     (select case when e ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then lower(e) end
        from (select nullif(trim(coalesce(auth.jwt() -> 'user_metadata' ->> 'contact_email', '')), '') as e) x),

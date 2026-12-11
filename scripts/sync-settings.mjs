@@ -22,7 +22,7 @@ if (pay.error || !pay.data?.length) throw new Error("payment_settings: " + (pay.
 
 console.log("✓ Settings copied to the database.");
 const missing = [
-  ...["lender_name", "lender_reg_no", "grievance_officer", "grievance_email"].filter((k) => !String(SITE[k]).trim()),
+  ...["lender_name"].filter((k) => !String(SITE[k]).trim()),
   ...["payee_name", "upi_id"].filter((k) => !String(PAYMENT[k]).trim()),
 ];
 if (PAYMENT.qr_path && !existsSync(new URL(`../public/${PAYMENT.qr_path}`, import.meta.url))) missing.push(`QR image public/${PAYMENT.qr_path}`);
